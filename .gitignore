@@ -4,4 +4,4 @@ __pycache__/
 .env
 .streamlit/secrets.toml
 artifacts/*.pkl
-
+artifacts/*.joblib
