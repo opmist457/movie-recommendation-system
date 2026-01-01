@@ -34,7 +34,6 @@ def load_model_artifacts(df):
         return tfidf, similarity, indices
 
     except FileNotFoundError:
-        st.warning("Model artifacts not found. Computing once...")
 
         # --- TF-IDF ---
         tfidf = TfidfVectorizer(
