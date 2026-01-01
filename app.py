@@ -4,16 +4,70 @@ import pickle
 import requests
 import time
 
+import os
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.metrics.pairwise import cosine_similarity
 
 # Load data
 
+@st.cache_resource
+def load_model_artifacts(df):
+    """
+    Loads tfidf, cosine similarity, and indices if available.
+    Otherwise recomputes everything once and saves.
+    """
+
+    tfidf_path = "artifacts/tfidf_vectorizer.pkl"
+    sim_path = "artifacts/cosine_sim.pkl"
+    indices_path = "artifacts/indices.pkl"
+
+    try:
+        with open(tfidf_path, "rb") as f:
+            tfidf = pickle.load(f)
+
+        with open(sim_path, "rb") as f:
+            similarity = pickle.load(f)
+
+        with open(indices_path, "rb") as f:
+            indices = pickle.load(f)
+
+        return tfidf, similarity, indices
+
+    except FileNotFoundError:
+        st.warning("Model artifacts not found. Computing once...")
+
+        # --- TF-IDF ---
+        tfidf = TfidfVectorizer(
+            stop_words="english",
+            min_df=2
+        )
+
+        tfidf_matrix = tfidf.fit_transform(df["soup"])
+
+        # --- Cosine similarity ---
+        similarity = cosine_similarity(tfidf_matrix, tfidf_matrix)
+
+        # --- Indices ---
+        indices = pd.Series(df.index, index=df["title"]).drop_duplicates()
+
+        # --- Save artifacts ---
+        os.makedirs("artifacts", exist_ok=True)
+
+        with open(tfidf_path, "wb") as f:
+            pickle.dump(tfidf, f)
+
+        with open(sim_path, "wb") as f:
+            pickle.dump(similarity, f)
+
+        with open(indices_path, "wb") as f:
+            pickle.dump(indices, f)
+
+        return tfidf, similarity, indices
+
+
 df = pd.read_csv("artifacts/movies_cleaned.csv")
 
-with open("artifacts/cosine_sim.pkl", "rb") as f:
-    similarity = pickle.load(f)
-
-with open("artifacts/indices.pkl", "rb") as f:
-    indices = pickle.load(f)
+tfidf, similarity, indices = load_model_artifacts(df)
 
 
 # ---------------- TMDB CONFIG ----------------
@@ -69,7 +123,6 @@ def fetch_movie_details(movie_row, retries=4, delay=1.2):
                 time.sleep(delay)
 
     return None, imdb_url
-
 
 
 
